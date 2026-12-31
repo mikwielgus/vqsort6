@@ -1,0 +1,7 @@
+This crate is a Rust port of Google Highway's vqsort.
+
+Highway is licensed under Apache-2.0 OR BSD-3-Clause.
+See https://github.com/google/highway for the original sources.
+
+Apache License 2.0: http://www.apache.org/licenses/LICENSE-2.0
+BSD 3-Clause: see Highway repository.

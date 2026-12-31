@@ -1,0 +1,15 @@
+[package]
+name = "vqsort6"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0 OR BSD-3-Clause"
+description = "Native Rust port of Google Highway's vectorized quicksort (vqsort)"
+repository = "https://github.com/google/highway"
+
+[dependencies]
+
+[dev-dependencies]
+
+[profile.release]
+lto = true
+codegen-units = 1
