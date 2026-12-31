@@ -1,3 +1,33 @@
+Hi, my name is Mikołaj. This is a native Rust port of Google Highway's
+[vqsort](https://github.com/google/highway/tree/master/hwy/contrib/sort) that I
+entirely generated, except for this part of the readme, using a Grok 4.7 (500k,
+medium) session as an experiment.
+
+The code was initially considerably slower than the original vqsort, so I
+prompted the agent to improve and optimize a few times. This worked: the
+benchmarks (see below) are now very close, with slightly better results in some
+cases (this may as well be noise, I haven't investigated any more deeply). Two
+caveats: sort inputs are uniformly random, and it is benchmarked without AVX-512
+(which this code doesn't use at all, unlike vqsort), which I can't test because
+I don't have this instruction set on my machine.
+
+In case you are wondering about pricing. This was all generated between 22:00
+and 24:00 on 30 December 2026 (I'm not the kind of person that attends parties).
+I only have the cheapest yearly Cursor subscription (16$ per month), and right
+now I'm at 55% of monthly included usage for Grok models. This percentage of
+course contains some earlier use.
+
+Obviously, kudos go to the authors of vqsort, which was actually developed by
+humans, not to me nor to the coding agent.
+
+The name vqsort6 is because it is the outcome of the sixth prompt.
+
+I hope to clean up and re-type this code by hand one day, I'd rather not publish
+something that was entirely generated with an LLM on Crates.io.
+
+Below is the README that the coding agent generated. If you don't like reading
+LLM prose (I myself don't either, but sometimes have to), don't scroll down.
+
 # vqsort
 
 Native Rust port of Google Highway's [vqsort](https://github.com/google/highway/tree/master/hwy/contrib/sort): a vectorized, in-place, unstable quicksort for primitive keys.
