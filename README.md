@@ -5,30 +5,31 @@ medium) session as an experiment.
 
 The code was initially considerably slower than the original vqsort, so I
 prompted the agent to improve and optimize a few times. This worked: the
-benchmarks (see below) are now very close, with slightly better results in some
-cases (this may as well be noise, I haven't investigated any more deeply). Two
-caveats: sort inputs are uniformly random, and it is benchmarked without AVX-512
-(which this code doesn't use at all, unlike vqsort), which I can't test because
-I don't have this instruction set on my machine.
+benchmarks (see below) are now very close, sometimes slightly better, sometimes
+slightly worse (this may as well be noise, I haven't investigated any more
+deeply). One caveat: it is benchmarked without AVX-512 (which this code doesn't
+use at all, unlike vqsort), which I can't test because I don't have this
+instruction set on my machine.
 
-In case you are wondering about pricing. This was all generated between 22:00
-and 24:00 on 30 December 2026 (I'm not the kind of person that attends parties).
-I only have the cheapest yearly Cursor subscription (16$ per month), and right
-now I'm at 55% of monthly included usage for Grok models. This percentage of
-course contains some earlier use.
+In case you are wondering how much this costed. This was all generated between
+22:00 and 24:00 on 30 December 2026 (I'm not the kind of person who attends
+parties). I only have the cheapest yearly Cursor subscription (16$ per month),
+and right now I'm at 55% of monthly included usage for Grok models. This
+percentage of course contains some earlier use.
 
 Obviously, kudos go to the authors of vqsort, which was actually developed by
 humans, not to me nor to the coding agent.
 
-The name vqsort6 is because it is the outcome of the sixth prompt.
+The name *vqsort6* is because it is the outcome of the sixth prompt.
 
-I hope to clean up and re-type this code by hand one day, I'd rather not publish
-something that was entirely generated with an LLM on Crates.io.
+I hope to clean up and re-type this code by hand one day, preferably using
+Rust's portable SIMD. I'd rather not publish something that was entirely
+generated with an LLM on [Crates.io](crates.io).
 
 Below is the README that the coding agent generated. If you don't like reading
 LLM prose (I myself don't either, but sometimes have to), don't scroll down.
 
-# vqsort
+# vqsort (LLM prose starts here!)
 
 Native Rust port of Google Highway's [vqsort](https://github.com/google/highway/tree/master/hwy/contrib/sort): a vectorized, in-place, unstable quicksort for primitive keys.
 
@@ -97,6 +98,44 @@ At 1,000,000 keys that is 13.430 ms for `vqsort6`, 13.644 ms for Highway, 25.589
 | 1,000,000 | 709 | 699 | 390 | 194 |
 
 At 1,000,000 keys that is 5.645 ms for `vqsort6`, 5.722 ms for Highway, 10.254 ms for turbosort, and 20.626 ms for `sort_unstable`.
+
+### Other input patterns
+
+Same machine and timing method. Times are milliseconds. Lower is better.
+
+`mostly_sorted` starts ascending and then applies `n/100` random swaps. `few_unique` draws values from `0..255`. `sawtooth` is `i % 256`. `organ_pipe` rises to the midpoint and then falls.
+
+Reproduce with:
+
+```bash
+taskset -c 2 cargo run --manifest-path bench_compare/Cargo.toml --release --offline -- patterns
+```
+
+#### `u32`, n = 1,000,000
+
+| pattern | vqsort6 | Highway | turbosort | `sort_unstable` |
+| --- | ---: | ---: | ---: | ---: |
+| sorted | 5.882 | 5.903 | 0.269 | 0.566 |
+| reverse | 5.839 | 6.023 | 0.530 | 0.851 |
+| mostly_sorted | 6.249 | 6.432 | 27.107 | 17.806 |
+| few_unique | 2.497 | 2.530 | 4.483 | 6.675 |
+| all_equal | 0.268 | 0.242 | 0.273 | 0.558 |
+| sawtooth | 2.615 | 2.750 | 4.470 | 6.614 |
+| organ_pipe | 6.107 | 6.183 | 19.950 | 20.726 |
+
+#### `u64`, n = 1,000,000
+
+| pattern | vqsort6 | Highway | turbosort | `sort_unstable` |
+| --- | ---: | ---: | ---: | ---: |
+| sorted | 13.621 | 13.728 | 0.604 | 0.748 |
+| reverse | 13.104 | 13.404 | 1.254 | 1.447 |
+| mostly_sorted | 14.028 | 14.111 | 27.774 | 19.314 |
+| few_unique | 5.649 | 5.699 | 7.064 | 8.612 |
+| all_equal | 0.555 | 0.540 | 0.571 | 0.724 |
+| sawtooth | 5.924 | 6.079 | 6.791 | 8.441 |
+| organ_pipe | 13.230 | 13.627 | 27.195 | 22.762 |
+
+On already sorted or reversed input, `vqsort6` and Highway stay near their random-input times. `sort_unstable` and turbosort finish much sooner on those inputs. On mostly sorted, few-unique, sawtooth, and organ-pipe inputs, `vqsort6` stays ahead of `sort_unstable`.
 
 Based on:
 

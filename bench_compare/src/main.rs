@@ -150,7 +150,153 @@ fn bench_i32(n: usize) {
     print_row("i32", n, port, hwy, turbo, stds);
 }
 
+#[derive(Clone, Copy)]
+enum Pattern {
+    Sorted,
+    Reverse,
+    MostlySorted,
+    FewUnique,
+    AllEqual,
+    Sawtooth,
+    OrganPipe,
+}
+
+impl Pattern {
+    fn name(self) -> &'static str {
+        match self {
+            Pattern::Sorted => "sorted",
+            Pattern::Reverse => "reverse",
+            Pattern::MostlySorted => "mostly_sorted",
+            Pattern::FewUnique => "few_unique",
+            Pattern::AllEqual => "all_equal",
+            Pattern::Sawtooth => "sawtooth",
+            Pattern::OrganPipe => "organ_pipe",
+        }
+    }
+}
+
+fn fill_u32(n: usize, pattern: Pattern, seed: u64) -> Vec<u32> {
+    let mut rng = seed ^ n as u64;
+    match pattern {
+        Pattern::Sorted => (0..n as u32).collect(),
+        Pattern::Reverse => (0..n as u32).rev().collect(),
+        Pattern::MostlySorted => {
+            let mut keys: Vec<u32> = (0..n as u32).collect();
+            let swaps = (n / 100).max(1);
+            for _ in 0..swaps {
+                let i = (lcg(&mut rng) as usize) % n;
+                let j = (lcg(&mut rng) as usize) % n;
+                keys.swap(i, j);
+            }
+            keys
+        }
+        Pattern::FewUnique => (0..n).map(|_| (lcg(&mut rng) as u32) & 255).collect(),
+        Pattern::AllEqual => vec![7; n],
+        Pattern::Sawtooth => (0..n).map(|i| (i % 256) as u32).collect(),
+        Pattern::OrganPipe => {
+            let mid = n / 2;
+            (0..n)
+                .map(|i| {
+                    if i < mid {
+                        i as u32
+                    } else {
+                        (n - 1 - i) as u32
+                    }
+                })
+                .collect()
+        }
+    }
+}
+
+fn fill_u64(n: usize, pattern: Pattern, seed: u64) -> Vec<u64> {
+    fill_u32(n, pattern, seed)
+        .into_iter()
+        .map(|x| x as u64)
+        .collect()
+}
+
+fn bench_u32_pattern(n: usize, pattern: Pattern) {
+    let base = fill_u32(n, pattern, 0x1234_5678_9abc_def0);
+    let mut expect = base.clone();
+    expect.sort_unstable();
+    let reps = repeats_for(n);
+
+    let port = measure(&base, reps, |xs| vqsort6::sort(xs));
+    verify("port u32", &base, &expect, |xs| vqsort6::sort(xs));
+
+    let hwy = measure(&base, reps, |xs| unsafe {
+        hwy_vqsort_u32(xs.as_mut_ptr(), xs.len())
+    });
+    verify("highway u32", &base, &expect, |xs| unsafe {
+        hwy_vqsort_u32(xs.as_mut_ptr(), xs.len())
+    });
+
+    let turbo = measure(&base, reps, |xs| turbosort::sort(xs));
+    verify("turbosort u32", &base, &expect, |xs| turbosort::sort(xs));
+
+    let stds = measure(&base, reps, |xs| xs.sort_unstable());
+    print!("{:>13} ", pattern.name());
+    print_row("u32", n, port, hwy, turbo, stds);
+}
+
+fn bench_u64_pattern(n: usize, pattern: Pattern) {
+    let base = fill_u64(n, pattern, 0x0f0e_0d0c_0b0a_0908);
+    let mut expect = base.clone();
+    expect.sort_unstable();
+    let reps = repeats_for(n);
+
+    let port = measure(&base, reps, |xs| vqsort6::sort(xs));
+    verify("port u64", &base, &expect, |xs| vqsort6::sort(xs));
+
+    let hwy = measure(&base, reps, |xs| unsafe {
+        hwy_vqsort_u64(xs.as_mut_ptr(), xs.len())
+    });
+    verify("highway u64", &base, &expect, |xs| unsafe {
+        hwy_vqsort_u64(xs.as_mut_ptr(), xs.len())
+    });
+
+    let turbo = measure(&base, reps, |xs| turbosort::sort(xs));
+    verify("turbosort u64", &base, &expect, |xs| turbosort::sort(xs));
+
+    let stds = measure(&base, reps, |xs| xs.sort_unstable());
+    print!("{:>13} ", pattern.name());
+    print_row("u64", n, port, hwy, turbo, stds);
+}
+
+fn run_patterns() {
+    println!("pattern inputs, median of 9 batches, copy excluded from the timer");
+    println!("CPU: Intel i5-6600, AVX2, no AVX-512");
+    println!("mostly_sorted: ascending, then n/100 random swaps");
+    println!("few_unique: uniform values in 0..255");
+    println!("sawtooth: i % 256");
+    println!("organ_pipe: ascending to the midpoint, then descending");
+    let patterns = [
+        Pattern::Sorted,
+        Pattern::Reverse,
+        Pattern::MostlySorted,
+        Pattern::FewUnique,
+        Pattern::AllEqual,
+        Pattern::Sawtooth,
+        Pattern::OrganPipe,
+    ];
+    for n in [1024usize, 65536, 1_000_000] {
+        for pattern in patterns {
+            bench_u32_pattern(n, pattern);
+        }
+    }
+    for n in [65536usize, 1_000_000] {
+        for pattern in patterns {
+            bench_u64_pattern(n, pattern);
+        }
+    }
+}
+
 fn main() {
+    if std::env::args().any(|arg| arg == "patterns") {
+        run_patterns();
+        return;
+    }
+
     println!("uniform random, median of 9 batches, copy excluded from the timer");
     println!("CPU: Intel i5-6600, AVX2, no AVX-512");
     for n in [64usize, 256, 1024, 4096, 16384, 65536, 262144, 1_000_000] {
